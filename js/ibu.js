@@ -56,11 +56,19 @@
       const judulBlok = p.cur.isBaseline ? 'Membangun data awal (baseline)' : 'Blok pemantauan ke-' + PP.blockNo(p);
       let body = '';
       if (now === 'rec') {
-        body = `<div class="rec-state"><span class="pulse-dot"></span><div><b>Sedang merekam</b><small>Mulai pukul ${PP.fmtTime(p.recording.at)}. Tidur seperti biasa, alat bekerja sendiri.</small></div></div>
+        const seed = Math.floor(p.recording.at / 1000), sq = PP.sqi(seed);
+        body = `<div class="rec-state"><span class="pulse-dot"></span><div><b>Sedang merekam</b><small>Mulai pukul ${PP.fmtTime(p.recording.at)}. Tidur seperti biasa, alat bekerja sendiri.</small>
+          <div class="rec-check"><span class="chip ${sq.cls}">${sq.label} ${sq.val}</span><span class="chip ok">Posisi jari stabil</span><span class="chip neutral">simulasi</span></div>
+        </div></div>
+          ${PP.ppg(seed, { w: 260, h: 46, cls: 'live' })}
+          <p class="ppg-note">Gelombang nadi simulasi, bukan dari alat sungguhan.</p>
           <div class="row gap"><button type="button" class="btn sim light" data-act="pagi">${I('sun', 18)} Simulasi: pagi tiba, selesai merekam</button></div>
           <button type="button" class="link-btn light" data-act="batal-rekam">Batalkan rekaman</button>`;
       } else if (now === 'ok') {
-        body = `<div class="done-state">${I('check', 22)}<div><b>Malam ini sudah tercatat</b><small>Data sudah terkirim ke bidan. Terima kasih, Bu.</small></div></div>`;
+        const sq = PP.sqi(p.id.charCodeAt(1) * 7 + PP.blockNo(p) * 13 + PP.okCount(p));
+        body = `<div class="done-state">${I('check', 22)}<div><b>Malam ini sudah tercatat</b><small>Data sudah terkirim ke bidan. Terima kasih, Bu.</small></div></div>
+          ${PP.ppg(p.id.charCodeAt(1) * 7 + PP.blockNo(p) * 13 + PP.okCount(p), { w: 260, h: 40 })}
+          <div class="rec-check"><span class="chip ${sq.cls}">${sq.label} ${sq.val}</span><span class="chip neutral">simulasi</span></div>`;
       } else if (now === 'today') {
         body = `<p class="hero-sub">Pasang alat di jari sebelum tidur. Cukup sekali tekan, sisanya otomatis.</p>
           <button type="button" class="btn gold block" data-act="sheet" data-sheet="cek">${I('moon', 20)} Mulai rekam malam ini</button>`;
@@ -72,7 +80,7 @@
         <div class="hero-top"><h2>${esc(judulBlok)}</h2><span class="hero-count">Malam ${Math.min(i + 1, 5)} dari 5</span></div>
         ${body}
         ${dots(p)}
-        <p class="hero-foot">${ok} malam terekam. Minimal 3 malam per blok supaya datanya bisa dibaca.</p>
+        <p class="hero-foot">${ok} malam terekam dari 5. Malam ke-3 adalah minimal supaya hasil blok bisa dibaca bidan.</p>
       </section>`;
     }
 
@@ -159,7 +167,7 @@
       const s = S(), p = me();
       const rows = [...p.blocks].reverse().map((b, i) => {
         const ok = b.nights.filter((n) => n === 'ok').length;
-        return `<li class="hist"><div class="hist-n">${p.blocks.length - i}</div><div class="grow"><b>Blok ke-${p.blocks.length - i}</b><small>${PP.fmtDay(b.start)} – ${PP.fmtDay(b.start + 4)}</small></div>
+        return `<li class="hist"><div class="hist-n">${p.blocks.length - i}</div><div class="grow"><b>Blok ke-${p.blocks.length - i}</b><small>${PP.fmtDay(b.start)} - ${PP.fmtDay(b.start + 4)}</small></div>
           <div class="mini-n">${b.nights.map((n) => `<i class="${n}"></i>`).join('')}</div><span class="chip ${ok >= 3 ? 'ok' : 'bad'}">${ok}/5</span></li>`;
       }).join('');
       return `${topbar()}

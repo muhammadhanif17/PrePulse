@@ -150,9 +150,9 @@
   PP.fase = (s, p) => {
     const w = Math.floor(PP.ga(s, p) / 7);
     if (w < 14) return { key: 'baseline', label: 'Membangun baseline', short: 'Baseline' };
-    if (w < 16) return { key: 'aspirin', label: 'Keputusan aspirin (mg 14–15)', short: 'Aspirin' };
-    if (w < 35) return { key: 'pantau', label: 'Pemantauan berkala (mg 16–34)', short: 'Pemantauan' };
-    if (w < 37) return { key: 'persalinan', label: 'Rencana persalinan (mg 35–36)', short: 'Persalinan' };
+    if (w < 16) return { key: 'aspirin', label: 'Keputusan aspirin (mg 14-15)', short: 'Aspirin' };
+    if (w < 35) return { key: 'pantau', label: 'Pemantauan berkala (mg 16-34)', short: 'Pemantauan' };
+    if (w < 37) return { key: 'persalinan', label: 'Rencana persalinan (mg 35-36)', short: 'Persalinan' };
     return { key: 'aterm', label: 'Cukup bulan (≥37 mg)', short: 'Aterm' };
   };
   PP.riwayat = (p) => {
@@ -161,12 +161,14 @@
     return { tinggi: t, sedang: m, nilai: t >= 1 || m >= 2 ? 1 : 0 };
   };
   PP.lastTensi = (p) => p.tensi[p.tensi.length - 1];
+  PP.lastProtein = (p) => { const t = PP.lastTensi(p); if (!t) return 'Negatif'; if (t.pu) return t.pu; const m = /protein urin ([^.,]+)/i.exec(t.ket || ''); return m ? m[1].trim() : 'Negatif'; };
   PP.map = (sis, dia) => (sis + 2 * dia) / 3;
   PP.Dseries = (p) => {
     const arr = p.blocks.map((b) => ({ start: b.start, D: b.D, done: true }));
     if (p.cur && !p.cur.isBaseline && p.cur.D != null) arr.push({ start: p.cur.start, D: p.cur.D, done: false });
     return arr;
   };
+  PP.baselineD = (p) => { const d = p.blocks.map((b) => b.D); const n = Math.min(d.length, 3); return n ? d.slice(0, n).reduce((a, b) => a + b, 0) / n : 0; };
   PP.cusum = (s, p) => {
     const k = s.params.k;
     let S = 0;
@@ -348,13 +350,34 @@
     if (act) { const el = root.querySelector('#' + CSS.escape(act)); if (el) { el.focus(); try { if (selS != null) el.setSelectionRange(selS, selE); } catch (e) {} } }
   };
 
-  /* Grafik garis SVG sederhana */
+  PP.ppg = function (seed, o) {
+    o = o || {};
+    const w = o.w || 260, h = o.h || 52, beats = o.beats || 3;
+    let st = (Math.abs(Math.round(seed)) % 2147483647) || 7;
+    const rnd = () => ((st = (st * 16807) % 2147483647) / 2147483647);
+    const N = 120, pts = [];
+    const noise = o.noise == null ? 0.03 : o.noise;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      const u = (t * beats) % 1;
+      const g = (c, wd) => Math.exp(-Math.pow((u - c) / wd, 2));
+      let v = 0.9 * g(0.18, 0.05) + 0.35 * g(0.44, 0.08) + 0.12 * g(0.66, 0.1);
+      v += (rnd() - 0.5) * noise + Math.sin(t * Math.PI * 2.2) * 0.015;
+      pts.push((4 + t * (w - 8)).toFixed(1) + ',' + (h - 6 - Math.max(0, Math.min(1, v)) * (h - 12)).toFixed(1));
+    }
+    return `<svg class="ppg ${o.cls || ''}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.join(' ')}"/></svg>`;
+  };
+  PP.sqi = function (seed) {
+    let st = (Math.abs(Math.round(seed)) % 2147483647) || 11;
+    const v = 84 + Math.round(((st = (st * 16807) % 2147483647) / 2147483647) * 15);
+    return { val: v, label: v >= 90 ? 'Sinyal jernih' : 'Sinyal baik', cls: 'ok' };
+  };
   PP.lineChart = function (o) {
     const W = o.w || 520, H = o.h || 200, L = 36, R = 12, T = 14, B = 28;
     const vals = o.values;
     const n = vals.length;
-    let lo = o.min != null ? o.min : Math.min(...vals, ...(o.band || []), o.hline != null ? o.hline : Infinity);
-    let hi = o.max != null ? o.max : Math.max(...vals, ...(o.band || []), o.hline != null ? o.hline : -Infinity);
+    let lo = o.min != null ? o.min : Math.min(...vals, ...(o.band || []), o.hline != null ? o.hline : Infinity, ...(o.refs || []).map((r) => r.v));
+    let hi = o.max != null ? o.max : Math.max(...vals, ...(o.band || []), o.hline != null ? o.hline : -Infinity, ...(o.refs || []).map((r) => r.v));
     if (!isFinite(lo)) lo = 0; if (!isFinite(hi)) hi = 1;
     if (hi - lo < 1) { hi += 0.5; lo -= 0.5; }
     const pad = (hi - lo) * 0.12; lo -= pad; hi += pad;
@@ -366,9 +389,15 @@
       const v = lo + ((hi - lo) * i) / ticks;
       g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="grid"/><text x="${L - 6}" y="${y(v) + 4}" class="axis" text-anchor="end">${v.toFixed(1)}</text>`;
     }
+    if (o.zoneAbove && o.hline != null) {
+      g += `<rect x="${L}" y="${T}" width="${W - L - R}" height="${Math.max(0, y(o.hline) - T)}" class="zone"/><text x="${W - R - 4}" y="${T + 12}" class="axis zlabel" text-anchor="end">zona peringatan</text>`;
+    }
     if (o.band) g += `<rect x="${L}" y="${y(o.band[1])}" width="${W - L - R}" height="${y(o.band[0]) - y(o.band[1])}" class="band"/><text x="${W - R - 4}" y="${y(o.band[1]) + 13}" class="axis" text-anchor="end">${PP.esc(o.bandLabel || '')}</text>`;
     if (o.hline != null) g += `<line x1="${L}" x2="${W - R}" y1="${y(o.hline)}" y2="${y(o.hline)}" class="hline"/><text x="${L + 4}" y="${y(o.hline) - 5}" class="axis danger">${PP.esc(o.hlineLabel || '')}</text>`;
     if (o.zero) g += `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" class="zero"/>`;
+    (o.refs || []).forEach((r) => {
+      g += `<line x1="${L}" x2="${W - R}" y1="${y(r.v)}" y2="${y(r.v)}" class="refline ${r.cls || ''}"/><text x="${L + 4}" y="${y(r.v) - 5}" class="axis reftext">${PP.esc(r.label)}</text>`;
+    });
     const pts = vals.map((v, i) => x(i) + ',' + y(v)).join(' ');
     if (o.area) g += `<polygon points="${x(0)},${y(Math.max(lo, 0))} ${pts} ${x(n - 1)},${y(Math.max(lo, 0))}" class="area"/>`;
     g += `<polyline points="${pts}" class="line ${o.cls || ''}"/>`;
@@ -377,6 +406,10 @@
       g += `<circle cx="${x(i)}" cy="${y(v)}" r="${i === n - 1 ? 5 : 3.5}" class="dot ${hot ? 'hot' : ''} ${o.open && o.open(i) ? 'open' : ''}"><title>${PP.esc((o.labels || [])[i] || '')}: ${v.toFixed(2)}</title></circle>`;
       if ((o.labels || [])[i] && (n <= 10 || (n - 1 - i) % 2 === 0)) g += `<text x="${x(i)}" y="${H - 8}" class="axis" text-anchor="middle">${PP.esc(o.labels[i])}</text>`;
     });
+    if (o.lastLabel && n) {
+      const lx = Math.min(W - R, Math.max(L, x(n - 1)));
+      g += `<text x="${lx}" y="${y(vals[n - 1]) - 10}" class="axis last" text-anchor="middle">${vals[n - 1].toFixed(o.digits == null ? 1 : o.digits)}</text>`;
+    }
     return `<svg class="chart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${PP.esc(o.aria || 'grafik')}">${g}</svg>`;
   };
 

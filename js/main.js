@@ -1,19 +1,23 @@
-/* Router sederhana: #ibu, #bidan, #demo, atau halaman awal. */
+/* Router sederhana: tanpa hash berarti #demo, lalu #ibu, #bidan, dan #awal untuk halaman pembuka. */
 (function () {
   const PP = window.PP, I = PP.icon;
   const app = document.getElementById('app');
   const mode = (location.hash || '').replace('#', '');
-  document.body.dataset.mode = mode || 'awal';
+  const view = mode === 'ibu' || mode === 'bidan' ? mode : mode === 'awal' ? 'awal' : 'demo';
+  document.body.dataset.mode = view;
 
-  if (mode === 'ibu') {
+  if (view === 'ibu') {
     app.innerHTML = '<div class="solo-ibu" id="ibu"></div>';
     PP.IbuApp(document.getElementById('ibu'), { standalone: true });
-  } else if (mode === 'bidan') {
+  } else if (view === 'bidan') {
     app.innerHTML = '<div class="solo-bidan" id="bidan"></div>';
     PP.BidanApp(document.getElementById('bidan'), { standalone: true });
-  } else if (mode === 'demo') {
+  } else if (view === 'demo') {
     app.innerHTML = `<div class="demo">
-      <div class="demo-bar"><a href="#" class="brand-sm">${I('pulse', 20)}<span>PrePulse</span></a><span class="demo-t">Mode demo: aplikasi ibu dan dashboard bidan terhubung langsung</span><button type="button" class="btn ghost sm" id="demo-reset">${I('refresh', 16)} Reset data</button></div>
+      <div class="demo-bar"><a href="#demo" class="brand-sm">${I('pulse', 20)}<span>PrePulse</span></a>
+        <nav class="demo-nav" aria-label="Pilih tampilan"><a href="#demo" class="demo-tab on" aria-current="page">Demo</a><a href="#ibu" class="demo-tab">Aplikasi ibu</a><a href="#bidan" class="demo-tab">Dashboard bidan</a></nav>
+        <span class="demo-note">Data contoh, dua sisi terhubung langsung</span>
+        <button type="button" class="btn ghost sm" id="demo-reset">${I('refresh', 16)} Reset data</button></div>
       <div class="demo-grid">
         <div class="demo-l"><span class="frame-lbl">Aplikasi ibu (Siti Rahmawati)</span><div class="phone"><div class="phone-in" id="ibu"></div></div></div>
         <div class="demo-r"><span class="frame-lbl">Dashboard bidan, Puskesmas Sukamaju</span><div class="bidan-frame" id="bidan"></div></div>
@@ -27,7 +31,7 @@
         <div class="land-in">
           <div class="land-brand"><span class="logo inv">${I('pulse', 24)}</span><b>PrePulse</b></div>
           <h1>Alat di jari ibu saat tidur, hasilnya dibaca bidan di puskesmas.</h1>
-          <p>Purwarupa sistem skrining dan pemantauan risiko preeklamsia. Kelompok 10, mata kuliah Internet of Things, Informatika UNDIP.</p>
+          <p>Purwarupa pemantauan risiko preeklamsia dari sinyal nadi. Kelompok 10, Internet of Things, Informatika UNDIP.</p>
         </div>
       </section>
       <div class="land-in land-body">

@@ -10,13 +10,14 @@ Dibuat oleh Kelompok 10 kelas C, mata kuliah Internet of Things, S1 Informatika 
 
 ## Cara menjalankan
 
-Tidak ada build, tidak ada dependensi, dan tidak butuh internet. Buka `index.html` di Chrome atau Edge (klik dua kali juga bisa). Di halaman awal ada tiga pilihan:
+Tidak ada build, tidak ada dependensi, dan tidak butuh internet. Buka `index.html` di Chrome atau Edge (klik dua kali juga bisa). Tanpa hash, yang muncul adalah mode demo. Bilah atas demo punya tombol untuk pindah tampilan:
 
 | Alamat | Isi |
 |---|---|
-| `index.html#demo` | Aplikasi ibu (bingkai HP) dan dashboard bidan berdampingan. Dipakai untuk presentasi dan video. |
+| `index.html` atau `index.html#demo` | Aplikasi ibu (bingkai HP) dan dashboard bidan berdampingan. Ini tampilan bawaan untuk presentasi dan video. |
 | `index.html#ibu` | Aplikasi ibu saja. Tampilannya menyesuaikan layar: tab bawah di HP, rail ikon di tablet, sidebar dan dua kolom di laptop. |
 | `index.html#bidan` | Dashboard bidan saja. Tata letaknya menyesuaikan lebar layar (sidebar, rail, atau tab bawah). |
+| `index.html#awal` | Halaman pembuka berisi penjelasan singkat dan tautan ke ketiga tampilan di atas. |
 
 Ibu dan bidan juga bisa dibuka di dua tab berbeda. Perubahan di satu tab ikut muncul di tab lainnya.
 
@@ -26,7 +27,7 @@ Data disimpan di localStorage browser. Untuk mengulang dari awal, pakai tombol R
 
 Sisi ibu (contoh pengguna: Siti Rahmawati, 27 minggu):
 
-- melihat jadwal malam ini dan status 5 malam dalam blok yang sedang berjalan
+- melihat jadwal malam ini dan status 5 malam dalam blok yang sedang berjalan, lengkap dengan gelombang nadi dan kualitas sinyal simulasi saat malam berjalan
 - centang tiga hal sebelum tidur, mulai rekam, lalu menyelesaikan rekaman di pagi hari
 - menerima pesan dari bidan dan menjawab lewat tombol konfirmasi
 - melaporkan keluhan, misalnya sakit kepala berat atau pandangan kabur
@@ -38,7 +39,7 @@ Sisi bidan:
 
 - ringkasan harian berisi jumlah ibu yang perlu perhatian dan rekaman semalam
 - daftar ibu yang diurutkan berdasarkan peringatan dan perkiraan risiko, lengkap dengan filter dan pencarian
-- halaman detail tiap ibu: grafik D per blok, grafik CUSUM, rincian perhitungan regresi logistik, riwayat tensi dan MAP, faktor risiko, kepatuhan pemakaian, serta baterai alat
+- halaman detail tiap ibu: grafik D per blok dengan dua acuan (garis nol kurva kehamilan normal dan garis baseline ibu sendiri), grafik CUSUM dengan zona peringatan di atas ambang h, bilah pemicu risiko (riwayat, tekanan darah, tren D, ditambah status protein urin), gelombang PPG simulasi untuk blok aktif, riwayat tensi dan MAP, faktor risiko, kepatuhan pemakaian, serta baterai alat
 - mengirim instruksi, mencatat hasil kunjungan (tensi dan protein urin), dan membuat rujukan ke rumah sakit
 - kotak pesan untuk semua ibu
 - mengubah parameter k, h, dan batas kategori risiko untuk melihat pengaruhnya

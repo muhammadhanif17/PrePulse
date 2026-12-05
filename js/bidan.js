@@ -111,7 +111,7 @@
       if (ui.size !== 'lg') {
         return `<ul class="p-cards">${list.map((p) => {
           const r = PP.risk(s, p), al = PP.alerts(s, p), D = PP.lastD(p);
-          return `<li><button type="button" data-act="detail" data-id="${p.id}"><span class="avatar sm">${PP.initials(p.nama)}</span><div class="grow"><b>${esc(p.nama)}</b><small>${PP.gaText(s, p)}, ${PP.fase(s, p).short}, D ${D == null ? '–' : D.toFixed(1)}, CUSUM ${cusumNow(p).toFixed(1)}/${s.params.h}</small>
+          return `<li><button type="button" data-act="detail" data-id="${p.id}"><span class="avatar sm">${PP.initials(p.nama)}</span><div class="grow"><b>${esc(p.nama)}</b><small>${PP.gaText(s, p)}, ${PP.fase(s, p).short}, D ${D == null ? '-' : D.toFixed(1)}, CUSUM ${cusumNow(p).toFixed(1)}/${s.params.h}</small>
             ${al.length ? `<small class="al ${al[0].lvl}">${esc(al[0].text)}</small>` : ''}</div><div class="pc-r">${riskChip(r)}${compact ? '' : statusChip(p)}</div></button></li>`;
         }).join('')}</ul>`;
       }
@@ -123,7 +123,7 @@
           <td><div class="who"><span class="avatar sm">${PP.initials(p.nama)}</span><div><b>${esc(p.nama)}</b><small>${p.umur} th, ${p.gp}${al.length ? `, <span class="al ${al[0].lvl}">${esc(al[0].text)}</span>` : ''}</small></div></div></td>
           <td>${PP.gaText(s, p)}<small class="blk">${PP.fase(s, p).short}</small></td>
           <td>${riskChip(r)}</td>
-          <td class="num ${D != null && D > 1 ? 'hot' : ''}">${D == null ? '–' : (D > 0 ? '+' : '') + D.toFixed(1)}</td>
+          <td class="num ${D != null && D > 1 ? 'hot' : ''}">${D == null ? '-' : (D > 0 ? '+' : '') + D.toFixed(1)}</td>
           <td><div class="cbar"><i style="width:${Math.min(100, (c / s.params.h) * 100)}%" class="${c > s.params.h ? 'over' : c > s.params.h * 0.6 ? 'near' : ''}"></i></div><small class="blk">${c.toFixed(1)} / ${s.params.h}</small></td>
           ${compact ? '' : `<td>${miniDots(p)}</td><td>${statusChip(p)}</td>`}
           <td class="go">${I('right', 18)}</td></tr>`;
@@ -160,7 +160,17 @@
       const labels = Ds.map((x, i) => 'B' + (i + 1));
       const rw = PP.riwayat(p), tn = PP.lastTensi(p), pr = s.params;
       const ok = PP.okCount(p), ms = PP.missStreak(s, p);
-      const fmt = (v) => (v >= 0 ? '+ ' : '− ') + Math.abs(v).toFixed(2);
+      const puNow = PP.lastProtein(p);
+      const baseD = PP.baselineD(p);
+      const pemicu = [
+        { k: 'Riwayat', v: r.parts[1] },
+        { k: 'Tekanan darah', v: r.parts[2] },
+        { k: 'Tren D (CUSUM)', v: r.parts[3] },
+      ];
+      const pmax = Math.max(0.001, ...pemicu.map((f) => Math.abs(f.v)));
+      const sqiSeed = p.id.charCodeAt(1) * 7 + PP.blockNo(p) * 13 + ok;
+      const sqi = PP.sqi(sqiSeed);
+      const signed = (v) => (v >= 0 ? '+ ' : '- ') + Math.abs(v).toFixed(2);
       return `${header(p.nama)}
       <div class="b-body" data-scroll="bx">
         <button type="button" class="link-btn back" data-act="go" data-to="daftar">${I('left', 16)} Daftar ibu</button>
@@ -180,30 +190,28 @@
         ${al.length ? `<div class="alerts">${al.map((a) => `<div class="alert ${a.lvl}">${I(a.lvl === 'info' ? 'info' : 'alert', 18)}<span>${esc(a.text)}</span>${a.key === 'keluhan' ? `<button type="button" class="link-btn" data-act="tangani">Tandai sudah ditangani</button>` : ''}</div>`).join('')}</div>` : ''}
         <div class="grid2">
           <section class="card">
-            <div class="card-h"><div><h2>Defisit adaptasi (D) per blok</h2></div><span class="chip ${r.D > 1 ? 'bad' : 'ok'}">D sekarang ${PP.lastD(p) == null ? '–' : PP.lastD(p).toFixed(1)}</span></div>
-            ${Ds.length ? PP.lineChart({ values: Ds.map((x) => x.D), labels, band: [-1, 1], bandLabel: 'variasi wajar', zero: true, hot: (v) => v > 1, open: (i) => !Ds[i].done, aria: 'Grafik D per blok' }) : `<div class="empty">${I('chart', 26)}<p>${p.baseline === 'dibangun' ? 'Baseline sedang dibuat. D mulai dihitung setelah baseline selesai.' : 'Belum ada blok dengan minimal 3 malam.'}</p></div>`}
-            <p class="expl"><b>D = (perubahan RI ibu − perubahan RI normal) ÷ variasi wajar.</b> D sekitar 0 berarti pembuluh darah ibu beradaptasi seperti kehamilan normal. D di atas 1 berarti adaptasinya tertinggal.${p.baseline === 'sementara' ? ' Ibu ini datang setelah minggu 14, jadi pembandingnya data saat pertama datang ditambah kurva kehamilan normal.' : ''}</p>
+            <div class="card-h"><div><h2>Defisit adaptasi (D)</h2></div><span class="chip ${r.D > 1 ? 'bad' : 'ok'}">D ${PP.lastD(p) == null ? '-' : PP.lastD(p).toFixed(1)}</span></div>
+            ${Ds.length ? PP.lineChart({ values: Ds.map((x) => x.D), labels, band: [-1, 1], bandLabel: 'variasi wajar', zero: true, refs: [{ v: baseD, label: 'baseline ibu', cls: 'base' }], hot: (v) => v > 1, open: (i) => !Ds[i].done, lastLabel: true, aria: 'Grafik D per blok' }) : `<div class="empty">${I('chart', 26)}<p>${p.baseline === 'dibangun' ? 'Baseline sedang dibuat.' : 'Belum ada blok dengan minimal 3 malam.'}</p></div>`}
+            <div class="legend"><span><i class="sw line"></i>D ibu</span><span><i class="sw band"></i>variasi wajar</span><span><i class="sw zero"></i>kurva normal</span><span><i class="sw base"></i>baseline ibu</span></div>
           </section>
           <section class="card">
-            <div class="card-h"><div><h2>Akumulasi tren (CUSUM)</h2></div><span class="chip ${cs.length && cs[cs.length - 1] > pr.h ? 'bad' : 'neutral'}">S = ${(cs[cs.length - 1] || 0).toFixed(1)} / h = ${pr.h}</span></div>
-            ${cs.length ? PP.lineChart({ values: cs, labels, hline: pr.h, hlineLabel: 'ambang h = ' + pr.h, min: 0, area: true, cls: 'gold', hot: (v) => v > pr.h, open: (i) => !Ds[i].done, aria: 'Grafik CUSUM' }) : `<div class="empty">${I('chart', 26)}<p>Belum ada data.</p></div>`}
-            <p class="expl"><b>S baru = maks(0, S lama + D − ${pr.k}).</b> Kenaikan kecil yang terjadi terus-menerus akan menumpuk. Saat S melewati ${pr.h}, sistem memberi peringatan.</p>
+            <div class="card-h"><div><h2>Tren menumpuk (CUSUM)</h2></div><span class="chip ${cs.length && cs[cs.length - 1] > pr.h ? 'bad' : 'neutral'}">S ${(cs[cs.length - 1] || 0).toFixed(1)} dari h ${pr.h}</span></div>
+            ${cs.length ? PP.lineChart({ values: cs, labels, hline: pr.h, hlineLabel: 'ambang h', min: 0, area: true, cls: 'gold', zoneAbove: true, hot: (v) => v > pr.h, open: (i) => !Ds[i].done, lastLabel: true, aria: 'Grafik CUSUM' }) : `<div class="empty">${I('chart', 26)}<p>Belum ada data.</p></div>`}
+            <div class="legend"><span><i class="sw line gold"></i>S menumpuk</span><span><i class="sw h"></i>ambang h ${pr.h}</span><span><i class="sw zone"></i>zona peringatan</span></div>
           </section>
           <section class="card">
-            <div class="card-h"><div><h2>Perhitungan risiko</h2><p class="sub">Regresi logistik</p></div><span class="chip neutral" title="Koefisien belum dikalibrasi dengan data nyata">Koefisien ilustrasi</span></div>
-            <table class="calc"><tbody>
-              <tr><td>Konstanta b₀</td><td></td><td class="num">${fmt(r.parts[0])}</td></tr>
-              <tr><td>b₁ × Riwayat</td><td>${pr.b1} × ${r.riwayat}</td><td class="num">${fmt(r.parts[1])}</td></tr>
-              <tr><td>b₂ × MAP</td><td>${pr.b2} × ${r.MAP.toFixed(1)}</td><td class="num">${fmt(r.parts[2])}</td></tr>
-              <tr><td>b₃ × D</td><td>${pr.b3} × ${r.D.toFixed(1)}</td><td class="num">${fmt(r.parts[3])}</td></tr>
-              <tr class="tot"><td>z</td><td></td><td class="num">${r.z.toFixed(2)}</td></tr>
-              <tr class="tot"><td>Risiko = 1 ÷ (1 + e<sup>−z</sup>)</td><td></td><td class="num">${PP.pct(r.prob)}</td></tr>
-            </tbody></table>
-            <p class="expl">MAP = (sistolik + 2 × diastolik) ÷ 3 = (${tn.sis} + 2 × ${tn.dia}) ÷ 3 = ${r.MAP.toFixed(1)}. Batas kategori: sedang ≥ ${PP.pct(pr.batasSedang)}, tinggi ≥ ${PP.pct(pr.batasTinggi)}.</p>
+            <div class="card-h"><div><h2>Pemicu risiko</h2><p class="sub">MAP ${r.MAP.toFixed(1)} dari tensi ${tn.sis}/${tn.dia}</p></div><span class="chip r-${r.cat}">${PP.pct(r.prob)}</span></div>
+            <div class="contrib">
+              ${pemicu.map((f) => `<div class="crow"><span class="cl">${f.k}</span><div class="cbar2"><i class="${f.v >= 0 ? 'up' : 'down'}" style="width:${Math.max(4, (Math.abs(f.v) / pmax) * 100).toFixed(0)}%"></i></div><b>${signed(f.v)}</b></div>`).join('')}
+              <div class="crow klinis"><span class="cl">Protein urin</span><span class="chip ${puNow === 'Negatif' ? 'ok' : 'bad'}">${esc(puNow)}</span><b class="muted">klinis</b></div>
+            </div>
+            <div class="legend"><span><i class="sw up"></i>menaikkan</span><span><i class="sw down"></i>menurunkan</span></div>
+            <p class="micro">Bobot model masih angka simulasi, belum dikalibrasi dengan data pasien.</p>
           </section>
           <section class="card">
             <div class="card-h"><div><h2>${p.cur ? (p.cur.isBaseline ? 'Pembuatan baseline' : 'Blok ke-' + PP.blockNo(p)) : 'Tidak ada blok aktif'}</h2></div>${p.cur ? `<span class="chip ${ok >= pr.minMalam ? 'ok' : 'warn'}">${ok}/5 malam</span>` : ''}</div>
             ${p.cur ? `<div class="nights b">${PP.nightStatus(s, p).map((x, i) => `<div class="night ${x}">${PP.moon(x, i + 1)}<small>${PP.fmtDay(p.cur.start + i)}</small></div>`).join('')}</div>` : `<p class="muted">Blok berikutnya mulai ${PP.nextBlockDay(s, p) ? PP.fmtDay(PP.nextBlockDay(s, p), true) : '-'}.</p>`}
+            ${p.cur ? `<div class="ppg-wrap">${PP.ppg(sqiSeed, { w: 260, h: 42 })}<div class="ppg-meta"><span class="chip ${sqi.cls}">${sqi.label} ${sqi.val}</span><small class="muted">Sinyal simulasi</small></div></div>` : ''}
             ${ms >= 2 ? `<p class="warn-line">${I('alert', 16)} ${ms} malam terakhir tidak ada rekaman.</p>` : ''}
             <div class="kv3"><div><small>Baterai</small><b class="${p.device.bat <= 20 ? 'red-t' : ''}">${p.device.bat}%</b></div><div><small>Sinkron terakhir</small><b>${PP.fmtTime(p.device.sync)}</b></div><div><small>Blok selesai</small><b>${p.blocks.length}</b></div></div>
           </section>
@@ -261,15 +269,15 @@
       const f = (id, lbl, v, step, help) => `<div class="fld"><label for="${id}">${lbl}</label><input id="${id}" name="${id}" type="number" step="${step}" value="${v}" data-fresh><small>${help}</small></div>`;
       return `${header('Pengaturan')}
       <div class="b-body" data-scroll="bs">
-        <div class="page-h"><h1>Pengaturan</h1><p>Parameter perhitungan. Ubah untuk melihat pengaruhnya ke peringatan.</p></div>
+        <div class="page-h"><h1>Pengaturan</h1><p>Ubah untuk melihat pengaruhnya ke peringatan.</p></div>
         <div class="grid2">
           <form class="card" data-form="param">
             <div class="card-h"><div><h2>Ambang peringatan CUSUM</h2></div></div>
             ${f('k', 'Kelonggaran k', pr.k, 0.1, 'D di bawah k dianggap wajar dan tidak ditumpuk.')}
             ${f('h', 'Ambang h', pr.h, 0.5, 'Peringatan muncul saat S melewati h.')}
             <h3 class="h3sep">Kategori risiko</h3>
-            ${f('bs', 'Batas sedang (0–1)', pr.batasSedang, 0.05, 'Contoh 0,15 berarti 15%.')}
-            ${f('bt', 'Batas tinggi (0–1)', pr.batasTinggi, 0.05, 'Contoh 0,40 berarti 40%.')}
+            ${f('bs', 'Batas sedang (0-1)', pr.batasSedang, 0.05, 'Contoh 0,15 berarti 15%.')}
+            ${f('bt', 'Batas tinggi (0-1)', pr.batasTinggi, 0.05, 'Contoh 0,40 berarti 40%.')}
             <p class="err" id="p-err" hidden></p>
             <button type="submit" class="btn pri">Simpan parameter</button>
           </form>
@@ -277,7 +285,7 @@
             <div class="card-h"><div><h2>Koefisien regresi logistik</h2></div><span class="chip neutral">Ilustrasi</span></div>
             <p class="expl">z = b₀ + b₁ × Riwayat + b₂ × MAP + b₃ × D</p>
             <div class="kv3"><div><small>b₀</small><b>${pr.b0}</b></div><div><small>b₁ (Riwayat)</small><b>${pr.b1}</b></div><div><small>b₂ (MAP)</small><b>${pr.b2}</b></div><div><small>b₃ (D)</small><b>${pr.b3}</b></div></div>
-            <p class="expl">Nilai ini hanya untuk demo dan belum dikalibrasi. Pada tahap pengembangan, koefisien dilatih ulang dari data uji klinis.</p>
+            <p class="expl">Angka simulasi. Koefisien belum dilatih dari data pasien.</p>
             <h3 class="h3sep">Jadwal pemakaian alat</h3>
             <div class="kv3"><div><small>Malam per blok</small><b>${pr.malamPerBlok}</b></div><div><small>Minimal malam</small><b>${pr.minMalam}</b></div><div><small>Jarak blok</small><b>${pr.jarakBlok} hari</b></div></div>
             <h3 class="h3sep">Data demo</h3>
@@ -379,7 +387,7 @@
       }
       if (e.target.dataset.act === 'mapcalc') {
         const sis = +root.querySelector('#k-sis').value, dia = +root.querySelector('#k-dia').value;
-        root.querySelector('#k-map').innerHTML = sis && dia ? `MAP = (${sis} + 2 × ${dia}) ÷ 3 = <b>${PP.map(sis, dia).toFixed(1)}</b>${sis >= 140 || dia >= 90 ? ' <span class="chip bad">≥140/90</span>' : ''}` : 'MAP = –';
+        root.querySelector('#k-map').innerHTML = sis && dia ? `MAP = (${sis} + 2 × ${dia}) ÷ 3 = <b>${PP.map(sis, dia).toFixed(1)}</b>${sis >= 140 || dia >= 90 ? ' <span class="chip bad">≥140/90</span>' : ''}` : 'MAP = -';
       }
     });
 
@@ -404,12 +412,12 @@
         PP.toast(root, 'Instruksi terkirim ke ' + P(ui.pid).nama.split(' ')[0] + '.');
       } else if (k === 'kunjungan') {
         const sis = +f.sis.value, dia = +f.dia.value, err = f.querySelector('#k-err');
-        if (!(sis >= 70 && sis <= 230 && dia >= 40 && dia <= 150 && sis > dia)) { err.textContent = 'Periksa lagi angka tensi (sistolik 70–230, diastolik 40–150, sistolik lebih besar).'; err.hidden = false; return; }
+        if (!(sis >= 70 && sis <= 230 && dia >= 40 && dia <= 150 && sis > dia)) { err.textContent = 'Periksa lagi angka tensi (sistolik 70-230, diastolik 40-150, sistolik lebih besar).'; err.hidden = false; return; }
         const pu = f.pu.value, cat = f.cat.value.trim();
         const hi = sis >= 140 || dia >= 90, prot = pu !== 'Negatif';
         PP.store.update((s) => {
           const p = s.patients.find((x) => x.id === ui.pid);
-          p.tensi.push({ sis, dia, day: PP.today(s), ket: 'Kunjungan, protein urin ' + pu + (cat ? '. ' + cat : '') });
+          p.tensi.push({ sis, dia, pu, day: PP.today(s), ket: 'Kunjungan, protein urin ' + pu + (cat ? '. ' + cat : '') });
           if (p.status === 'Perlu kunjungan') p.status = 'Dipantau';
           PP.pushMsg(s, p.id, { from: 'sistem', kind: hi || prot ? 'peringatan' : 'analisis', text: 'Kunjungan dicatat: tensi ' + sis + '/' + dia + ', protein urin ' + pu + '.' + (hi && prot ? ' Memenuhi kriteria curiga preeklamsia, segera rujuk.' : hi ? ' Tensi tinggi, pertimbangkan rujukan.' : ''), at: Date.now() }, true);
         }, 'bidan');
